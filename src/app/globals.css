@@ -1,0 +1,283 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Neobrutalism theme utilities */
+@layer utilities {
+  .nb-border {
+    border: 3px solid #000;
+  }
+  .nb-shadow {
+    /* dramatic offset shadow */
+    box-shadow: 8px 8px 0 #000;
+  }
+  .nb-rounded {
+    border-radius: 1.25rem; /* ~rounded-2xl */
+  }
+  .nb-text {
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .nb-card {
+    /* compose directly to avoid @apply on custom classes */
+    border: 3px solid #000;
+    box-shadow: 8px 8px 0 #000;
+    border-radius: 1.25rem;
+    background-color: var(--card);
+  }
+  .nb-btn {
+    border: 3px solid #000;
+    box-shadow: 8px 8px 0 #000;
+    border-radius: 1.25rem;
+    @apply px-5 py-3 font-bold;
+  }
+  .nb-input {
+    border: 3px solid #000;
+    border-radius: 1.25rem;
+    width: 100%;
+    background: #fff;
+    @apply px-4 py-3 font-medium;
+    /* Slightly wider feel */
+    padding-left: 1.1rem; /* ~px-4.5 */
+    padding-right: 1.1rem;
+    font-size: 1rem;
+  }
+  .dark .nb-input {
+    background: rgba(255,255,255,0.06);
+    border-color: #fff;
+  }
+  /* Page-wide playful background */
+  .nb-bg-page {
+    background:
+      radial-gradient(1000px 400px at -10% -20%, color-mix(in oklch, var(--nb-pink) 15%, transparent) 0%, transparent 70%),
+      radial-gradient(900px 400px at 110% 0%, color-mix(in oklch, var(--nb-cyan) 18%, transparent) 0%, transparent 70%),
+      radial-gradient(700px 400px at 50% 120%, color-mix(in oklch, var(--nb-yellow) 18%, transparent) 0%, transparent 75%),
+      repeating-linear-gradient(45deg, rgba(0,0,0,0.05) 0 10px, transparent 10px 20px);
+  }
+  /* Dark mode: softer, moodier background */
+  .dark .nb-bg-page {
+    background:
+      radial-gradient(900px 360px at -10% -20%, color-mix(in oklch, var(--nb-pink) 10%, transparent) 0%, transparent 70%),
+      radial-gradient(820px 360px at 110% 0%, color-mix(in oklch, var(--nb-cyan) 12%, transparent) 0%, transparent 70%),
+      radial-gradient(620px 360px at 50% 120%, color-mix(in oklch, var(--nb-yellow) 10%, transparent) 0%, transparent 75%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.035) 0 12px, transparent 12px 24px);
+  }
+  /* Max-width container helper */
+  .nb-container {
+    max-width: 1400px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  /* Wider container variant for spacious pages */
+  .nb-container-wide {
+    max-width: 1400px;
+  }
+  /* Section card with stronger brutal style */
+  .nb-section {
+    border: 4px solid #000;
+    border-radius: 1.25rem;
+    box-shadow: 10px 10px 0 #000;
+    background: var(--card);
+  }
+  .dark .nb-section {
+    border-color: #fff;
+    box-shadow: 10px 10px 0 #fff;
+  }
+  .nb-badge {
+    display: inline-flex;
+    font-weight: 800;
+    border: 3px solid #000;
+    border-radius: 9999px;
+    padding: 4px 10px;
+    box-shadow: 4px 4px 0 #000;
+  }
+  .nb-divider {
+    height: 4px;
+    background: #000;
+    border-radius: 9999px;
+  }
+  /* Dropzone and chips for a playful neobrutalism feel */
+  .nb-dropzone {
+    position: relative;
+    border: 4px dashed #000;
+    border-radius: 1.25rem;
+    background: var(--card);
+    transition: transform 120ms ease, box-shadow 120ms ease;
+    box-shadow: 8px 8px 0 #000;
+  }
+  .nb-dropzone::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.06) 0 8px, transparent 8px 16px);
+    pointer-events: none;
+  }
+  .nb-dropzone:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 10px 10px 0 #000;
+  }
+  .nb-hover-pop {
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+  .nb-hover-pop:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 10px 10px 0 #000;
+  }
+  .nb-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 3px solid #000;
+    border-radius: 9999px;
+    box-shadow: 4px 4px 0 #000;
+    font-weight: 800;
+  }
+  .nb-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    border: 2px solid #000;
+    background: #000;
+  }
+}
+
+/* Neobrutalism palette */
+:root {
+  --nb-pink: #FF66B3;
+  --nb-cyan: #66CCFF;
+  --nb-lime: #99FF99;
+  --nb-yellow: #FFD966;
+  --nb-purple: #B266FF;
+  --nb-red: #FF6666;
+}
+
+.dark {
+  /* neon dark accents */
+  --nb-pink: #ff7fbf;
+  --nb-cyan: #7fd2ff;
+  --nb-lime: #b5ffb5;
+  --nb-yellow: #ffe27a;
+  --nb-purple: #c48bff;
+  --nb-red: #ff7f7f;
+}
