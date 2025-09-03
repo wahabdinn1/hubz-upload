@@ -7,7 +7,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -57,12 +56,30 @@ export default function Home() {
   const [dragOver, setDragOver] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
+  const providerLabels: Record<Provider, string> = {
+    doodstream: "Doodstream",
+    streamtape: "Streamtape",
+    bigwarp: "BigWarp",
+    pixeldrain: "PixelDrain",
+    krakenfiles: "Krakenfiles",
+  };
+
+  // Welcome alert visibility with timeout
+  const [showWelcome, setShowWelcome] = React.useState(true);
+
   // Redirect to login if not authenticated
   React.useEffect(() => {
     if (status === "unauthenticated") {
       router.push("/login");
     }
   }, [status, router]);
+
+  // Auto hide welcome alert after 5s when session is available
+  React.useEffect(() => {
+    if (!session) return;
+    const t = setTimeout(() => setShowWelcome(false), 5000);
+    return () => clearTimeout(t);
+  }, [session]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -417,28 +434,13 @@ export default function Home() {
 
   return (
     <div className="grid gap-6">
-      {/* Neobrutalism welcome section */}
-      <div className="nb-section p-4 bg-[var(--nb-cyan)]">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="nb-chip bg-[var(--nb-pink)]">
-              <span className="nb-dot" style={{ background: "#000" }} />
-              {session?.user?.name?.charAt(0)?.toUpperCase() || 'U'}
-            </div>
-            <div>
-              <span className="nb-text">Welcome, {session?.user?.name || 'User'}!</span>
-              <p className="text-sm font-medium">Ready to upload videos 🎥</p>
-            </div>
-          </div>
-          <button
-            onClick={() => router.push("/api/auth/signout")}
-            className="nb-chip nb-hover-pop bg-[var(--nb-red)]"
-          >
-            <span className="nb-dot" style={{ background: "#000" }} />
-            Sign Out
-          </button>
-        </div>
-      </div>
+      {/* Welcome alert with timeout */}
+      {showWelcome && (
+        <Alert className="nb-card bg-[var(--nb-cyan)]">
+          <AlertTitle className="nb-text">Welcome, {session?.user?.name || 'User'}!</AlertTitle>
+          <AlertDescription className="nb-text">Ready to upload videos 🎥</AlertDescription>
+        </Alert>
+      )}
       {/* Alerts for missing API keys */}
       {availableProviders.length === 0 && (
         <Alert className="nb-card bg-[var(--nb-yellow)]">
@@ -466,7 +468,7 @@ export default function Home() {
             <div
               className={`nb-dropzone nb-hover-pop p-8 cursor-pointer transition-all duration-300 ${
                 dragOver 
-                  ? "bg-[var(--nb-lime)] ring-4 ring-black transform scale-[1.02]" 
+                  ? "bg-[var(--nb-lime)] ring-4 ring-ring transform scale-[1.02]" 
                   : "bg-[var(--nb-yellow)]/70 hover:bg-[var(--nb-yellow)]"
               }`}
               onClick={() => fileInputRef.current?.click()}
@@ -491,24 +493,54 @@ export default function Home() {
                 </div>
                 {file && (
                   <div className="nb-chip bg-[var(--nb-lime)] nb-hover-pop max-w-full">
-                    <Sparkles className="w-5 h-5 text-black" />
+                    <Sparkles className="w-5 h-5 text-foreground" />
                     <span className="font-bold truncate">{file.name}</span>
                   </div>
                 )}
                 {!file && (
                   <div className="text-center">
                     <p className="nb-text text-lg font-bold">Ready for upload! 🚀</p>
-                    <p className="text-sm text-black/70">Support all video formats</p>
+                    <p className="text-sm text-muted-foreground">Support all video formats</p>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Choose providers */}
+            {/* Choose providers (redesigned) */}
             {availableProviders.length > 0 && (
-              <div className="grid gap-1 pt-2">
-                <Label className="nb-text">Choose providers</Label>
-                <div className="flex flex-wrap gap-2">
+              <div className="grid gap-3 pt-2">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <Label className="nb-text text-base font-bold">Choose Providers</Label>
+                  <span className="nb-chip bg-card">{selectedProviders.length}/{availableProviders.length} selected</span>
+                  <div className="ml-auto flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="nb-chip nb-hover-pop bg-[var(--nb-lime)]"
+                      onClick={() => setSelectedProviders(availableProviders)}
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      className="nb-chip nb-hover-pop bg-[var(--nb-yellow)]"
+                      onClick={() => setSelectedProviders([])}
+                    >
+                      Clear
+                    </button>
+                    <button
+                      type="button"
+                      className="nb-chip nb-hover-pop bg-[var(--nb-cyan)]"
+                      onClick={() =>
+                        setSelectedProviders((cur) =>
+                          availableProviders.filter((p) => !cur.includes(p))
+                        )
+                      }
+                    >
+                      Invert
+                    </button>
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {availableProviders.map((p) => {
                     const active = selectedProviders.includes(p);
                     return (
@@ -520,16 +552,28 @@ export default function Home() {
                             cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]
                           )
                         }
-                        className={`nb-chip nb-hover-pop transition-all duration-200 ${
-                          active 
-                            ? "ring-4 ring-black transform scale-105" 
-                            : "opacity-60 hover:opacity-90"
+                        className={`text-left nb-border nb-rounded p-3 nb-hover-pop transition-all duration-200 ${
+                          active
+                            ? "ring-4 ring-ring transform scale-[1.02]"
+                            : "opacity-80 hover:opacity-100"
                         }`}
-                        style={{ background: providerColors[p] }}
+                        style={{ background: `color-mix(in oklch, ${providerColors[p]} 18%, transparent)` }}
                         aria-pressed={active}
                       >
-                        <span className="nb-dot" style={{ background: "#000" }} />
-                        {p}
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="nb-dot" style={{ background: providerColors[p] }} />
+                            <span className="nb-text font-bold capitalize">{providerLabels[p]}</span>
+                          </div>
+                          <span className="nb-chip bg-card">{active ? "Selected" : "Tap to select"}</span>
+                        </div>
+                        <div className="mt-2 text-xs text-muted-foreground">
+                          {p === 'doodstream' && 'Fast with direct upload + server fallback'}
+                          {p === 'bigwarp' && 'Resilient with retries and browser-like headers'}
+                          {p === 'pixeldrain' && 'Reliable PUT with Basic auth and long timeout'}
+                          {p === 'streamtape' && 'Verified after upload for extra safety'}
+                          {p === 'krakenfiles' && 'Experimental (stubbed)'}
+                        </div>
                       </button>
                     );
                   })}
@@ -538,48 +582,78 @@ export default function Home() {
             )}
           </div>
           <div className="grid gap-3">
-            <Label className="nb-text text-lg font-bold">⚡ Upload Strategy</Label>
-            <RadioGroup value={mode} onValueChange={(v) => setMode(v as "sequential" | "parallel" | "auto")} className="flex gap-3 flex-wrap">
-              <label className={`flex items-center gap-3 nb-border nb-rounded px-4 py-3 cursor-pointer transition-all duration-200 nb-hover-pop ${
-                mode === 'sequential' ? 'bg-[var(--nb-cyan)] ring-4 ring-black transform scale-105' : 'bg-[var(--nb-cyan)]/50 hover:bg-[var(--nb-cyan)]'
-              }`}>
-                <RadioGroupItem value="sequential" id="m1" />
-                <div className="flex flex-col">
-                  <span className="nb-text font-bold">Sequential</span>
-                  <span className="text-xs text-black/70">One by one</span>
-                </div>
-              </label>
-              <label className={`flex items-center gap-3 nb-border nb-rounded px-4 py-3 cursor-pointer transition-all duration-200 nb-hover-pop ${
-                mode === 'parallel' ? 'bg-[var(--nb-pink)] ring-4 ring-black transform scale-105' : 'bg-[var(--nb-pink)]/50 hover:bg-[var(--nb-pink)]'
-              }`}>
-                <RadioGroupItem value="parallel" id="m2" />
-                <div className="flex flex-col">
-                  <span className="nb-text font-bold">Parallel</span>
-                  <span className="text-xs text-black/70">All together</span>
-                </div>
-              </label>
-              <label className={`flex items-center gap-3 nb-border nb-rounded px-4 py-3 cursor-pointer transition-all duration-200 nb-hover-pop ${
-                mode === 'auto' ? 'bg-[var(--nb-lime)] ring-4 ring-black transform scale-105' : 'bg-[var(--nb-lime)]/50 hover:bg-[var(--nb-lime)]'
-              }`}>
-                <RadioGroupItem value="auto" id="m3" />
-                <div className="flex flex-col">
-                  <span className="nb-text font-bold">Auto</span>
-                  <span className="text-xs text-black/70">Smart choice</span>
-                </div>
-              </label>
+            <div className="flex items-center gap-2">
+              <Label className="nb-text text-lg font-bold">⚡ Upload Strategy</Label>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="nb-chip bg-card cursor-help">?</span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <div className="max-w-xs text-sm">
+                      Sequential: aman & stabil. Parallel: cepat tapi bisa error pada host flakey. Auto: pintar memilih berdasarkan jumlah host.
+                    </div>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
+            <RadioGroup value={mode} onValueChange={(v) => setMode(v as "sequential" | "parallel" | "auto")}>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className={`nb-border nb-rounded p-3 cursor-pointer transition-all duration-200 nb-hover-pop ${
+                  mode === 'sequential' ? 'bg-[var(--nb-cyan)] ring-4 ring-ring transform scale-[1.02]' : 'bg-[var(--nb-cyan)]/50 hover:bg-[var(--nb-cyan)]'
+                }`}>
+                  <div className="flex items-center gap-3">
+                    <RadioGroupItem value="sequential" id="m1" />
+                    <div className="flex flex-col">
+                      <span className="nb-text font-bold">Sequential</span>
+                      <span className="text-xs text-muted-foreground">One by one, most reliable</span>
+                    </div>
+                  </div>
+                </label>
+                <label className={`nb-border nb-rounded p-3 cursor-pointer transition-all duration-200 nb-hover-pop ${
+                  mode === 'parallel' ? 'bg-[var(--nb-pink)] ring-4 ring-ring transform scale-[1.02]' : 'bg-[var(--nb-pink)]/50 hover:bg-[var(--nb-pink)]'
+                }`}>
+                  <div className="flex items-center gap-3">
+                    <RadioGroupItem value="parallel" id="m2" />
+                    <div className="flex flex-col">
+                      <span className="nb-text font-bold">Parallel</span>
+                      <span className="text-xs text-muted-foreground">Fastest, higher risk</span>
+                    </div>
+                  </div>
+                </label>
+                <label className={`nb-border nb-rounded p-3 cursor-pointer transition-all duration-200 nb-hover-pop ${
+                  mode === 'auto' ? 'bg-[var(--nb-lime)] ring-4 ring-ring transform scale-[1.02]' : 'bg-[var(--nb-lime)]/50 hover:bg-[var(--nb-lime)]'
+                }`}>
+                  <div className="flex items-center gap-3">
+                    <RadioGroupItem value="auto" id="m3" />
+                    <div className="flex flex-col">
+                      <span className="nb-text font-bold">Auto</span>
+                      <span className="text-xs text-muted-foreground">Smart balance</span>
+                    </div>
+                  </div>
+                </label>
+              </div>
             </RadioGroup>
             {mode === "auto" && (
-              <div className="flex items-center gap-3">
-                <Label className="nb-text">Concurrency</Label>
-                <select
-                  className="nb-input nb-hover-pop bg-white"
+              <div className="grid gap-2 nb-border nb-rounded p-3 bg-card">
+                <div className="flex items-center justify-between">
+                  <Label className="nb-text">Concurrency</Label>
+                  <span className="nb-chip bg-[var(--nb-purple)] text-foreground">{concurrency} tasks</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={3}
+                  step={1}
                   value={concurrency}
                   onChange={(e) => setConcurrency(Number(e.target.value))}
-                >
-                  <option value={1}>1</option>
-                  <option value={2}>2</option>
-                  <option value={3}>3</option>
-                </select>
+                  className="w-full accent-accent"
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>1</span>
+                  <span>2</span>
+                  <span>3</span>
+                </div>
               </div>
             )}
           </div>
@@ -587,7 +661,7 @@ export default function Home() {
           <div className="flex justify-center">
             <button
               disabled={uploading || selectedProviders.length === 0}
-              className={`nb-btn nb-hover-pop text-white font-bold text-lg px-8 py-4 transition-all duration-300 ${
+              className={`nb-btn nb-hover-pop text-foreground font-bold text-lg px-8 py-4 transition-all duration-300 ${
                 uploading || selectedProviders.length === 0 
                   ? "bg-gray-400 cursor-not-allowed opacity-60" 
                   : "bg-[var(--nb-purple)] hover:bg-[var(--nb-purple)]/80 transform hover:scale-105 hover:shadow-2xl"
@@ -596,7 +670,7 @@ export default function Home() {
             >
               {uploading ? (
                 <div className="flex items-center gap-3">
-                  <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
+                  <div className="animate-spin w-5 h-5 border-2 border-foreground border-t-transparent rounded-full" />
                   <span>Uploading Magic... ✨</span>
                 </div>
               ) : (
@@ -632,24 +706,22 @@ export default function Home() {
                   <div className="relative">
                     <Progress
                       value={st.progress}
-                      className="h-4 nb-border nb-rounded"
-                      style={{ backgroundColor: "#fff", borderColor: "#000" }}
+                      className="h-4 nb-border nb-rounded bg-secondary/50"
                     />
                     {/* Animated progress overlay with pulsing effect */}
                     <div 
                       className={`h-2 -mt-4 transition-all duration-300 ${st.status === "uploading" ? "animate-pulse" : ""}`}
                       style={{ 
                         background: st.status === "uploading" 
-                          ? `linear-gradient(90deg, ${providerColors[p]} 0%, ${providerColors[p]}80 50%, ${providerColors[p]} 100%)`
+                          ? `linear-gradient(90deg, ${providerColors[p]} 0%, color-mix(in oklch, ${providerColors[p]} 60%, transparent) 50%, ${providerColors[p]} 100%)`
                           : providerColors[p], 
                         width: `${Math.max(8, st.progress)}%`, 
                         borderRadius: 9999,
-                        boxShadow: st.status === "uploading" ? `0 0 8px ${providerColors[p]}40` : "none"
-                      }} 
+                      }}
                     />
                     {/* Progress percentage text */}
                     {st.status === "uploading" && (
-                      <div className="absolute right-2 top-0 text-xs font-bold text-black">
+                      <div className="absolute right-2 top-0 text-xs font-bold text-foreground">
                         {Math.round(st.progress)}%
                       </div>
                     )}
@@ -679,52 +751,53 @@ export default function Home() {
         </Alert>
       )}
 
-      {/* Results table */}
+      {/* Results (redesigned as cards) */}
       <Card className="nb-card">
         <CardHeader>
           <CardTitle className="nb-text text-xl">Results</CardTitle>
         </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Hosting</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Link</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {selectedProviders.map((p) => {
-                const st = statuses[p];
-                return (
-                  <TableRow key={p}>
-                    <TableCell className="capitalize nb-text">{p}</TableCell>
-                    <TableCell>
-                      {st.status === "success" ? "✅ Success" : st.status === "error" ? "❌ Failed" : st.status === "uploading" ? "⚡ Uploading" : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {st.link ? (
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <button className="nb-btn bg-[var(--nb-cyan)]" onClick={() => copy(st.link!)}>
-                                Copy link
-                              </button>
-                            </TooltipTrigger>
-                            <TooltipContent>Copied!</TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                      ) : st.error ? (
-                        <span className="text-red-600">{st.error}</span>
-                      ) : (
-                        <span>—</span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {selectedProviders.map((p) => {
+            const st = statuses[p];
+            const bg = `color-mix(in oklch, ${providerColors[p]} 18%, transparent)`;
+            return (
+              <div key={p} className="nb-border nb-rounded p-3 nb-hover-pop" style={{ background: bg }}>
+                <div className="flex items-center justify-between">
+                  <span className="nb-text font-bold capitalize">{p}</span>
+                  <span className="nb-chip bg-card">
+                    {st.status === "success"
+                      ? "✅ Success"
+                      : st.status === "error"
+                      ? "❌ Failed"
+                      : st.status === "uploading"
+                      ? "⚡ Uploading"
+                      : "—"}
+                  </span>
+                </div>
+                <div className="mt-2 text-sm">
+                  {st.link ? (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <a
+                        className="nb-btn bg-[var(--nb-cyan)]"
+                        href={st.link}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open link
+                      </a>
+                      <button className="nb-btn bg-[var(--nb-purple)] text-foreground" onClick={() => copy(st.link!)}>
+                        Copy link
+                      </button>
+                    </div>
+                  ) : st.error ? (
+                    <span className="text-destructive break-words">{st.error}</span>
+                  ) : (
+                    <span className="text-muted-foreground">Waiting for result…</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </CardContent>
       </Card>
     </div>

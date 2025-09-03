@@ -178,7 +178,7 @@ export default function UserManagementPage() {
       <div className="flex items-center justify-center min-h-screen">
         <div className="nb-section bg-[var(--nb-cyan)] p-6">
           <div className="flex items-center gap-3">
-            <div className="animate-spin w-8 h-8 border-4 border-black border-t-transparent rounded-full" />
+            <div className="animate-spin w-8 h-8 border-4 border-foreground border-t-transparent rounded-full" />
             <span className="nb-text text-lg">Loading users...</span>
           </div>
         </div>
@@ -266,7 +266,7 @@ export default function UserManagementPage() {
               >
                 {adding ? (
                   <div className="flex items-center gap-2">
-                    <div className="animate-spin w-4 h-4 border-2 border-black border-t-transparent rounded-full" />
+                    <div className="animate-spin w-4 h-4 border-2 border-foreground border-t-transparent rounded-full" />
                     <span>Adding...</span>
                   </div>
                 ) : (
@@ -285,8 +285,8 @@ export default function UserManagementPage() {
       <div className="nb-section p-6 bg-[var(--nb-yellow)]">
         <div className="flex items-center gap-3 mb-6">
           <div className="nb-chip bg-[var(--nb-purple)]">
-            <Shield className="h-5 w-5 text-white" />
-            <span className="nb-text font-bold text-white">Existing Users</span>
+            <Shield className="h-5 w-5 text-foreground" />
+            <span className="nb-text font-bold text-foreground">Existing Users</span>
           </div>
           {users.length > 0 && (
             <div className="nb-chip bg-[var(--nb-lime)]">
@@ -307,13 +307,13 @@ export default function UserManagementPage() {
             {users
               .filter(user => isCurrentUserAdmin || user.username === session?.user?.name)
               .map((user) => (
-              <div key={user.id} className="nb-section p-4 bg-white">
+              <div key={user.id} className="nb-section p-4 bg-card">
                 {editingUser?.id === user.id ? (
                   // Edit form
                   <div className="space-y-4">
                     <div className="flex items-center gap-3 mb-4">
                       <div className="nb-chip bg-[var(--nb-purple)]">
-                        <span className="nb-text font-bold text-white">✏️ Editing User</span>
+                        <span className="nb-text font-bold text-foreground">✏️ Editing User</span>
                       </div>
                     </div>
                     
@@ -351,7 +351,7 @@ export default function UserManagementPage() {
                       >
                         {adding ? (
                           <div className="flex items-center gap-2">
-                            <div className="animate-spin w-4 h-4 border-2 border-black border-t-transparent rounded-full" />
+                            <div className="animate-spin w-4 h-4 border-2 border-foreground border-t-transparent rounded-full" />
                             <span>Saving...</span>
                           </div>
                         ) : (
@@ -407,7 +407,7 @@ export default function UserManagementPage() {
                       {isCurrentUserAdmin && user.username !== session?.user?.name && (
                         <button
                           onClick={() => deleteUser(user.username)}
-                          className="nb-btn nb-hover-pop bg-[var(--nb-red)] text-white font-bold"
+                          className="nb-btn nb-hover-pop bg-[var(--nb-red)] text-foreground font-bold"
                         >
                           <Trash2 className="h-4 w-4 mr-1" />
                           Delete

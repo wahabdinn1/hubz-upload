@@ -50,21 +50,21 @@ function LoginForm() {
       <div className="nb-section bg-[var(--nb-yellow)]/40 p-4 md:p-6">
         <div className="flex items-center gap-2 mb-4">
           <h1 className="nb-text text-2xl">🔐 Login</h1>
-          <span className="ml-auto nb-badge bg-white/70">Protected</span>
+          <span className="ml-auto nb-badge bg-secondary/70 text-foreground">Protected</span>
         </div>
 
         {/* Tabs header (neobrutalism style) */}
         <div className="flex gap-2 mb-4">
           <button
             type="button"
-            className={`nb-chip nb-hover-pop ${tab === "login" ? "bg-[var(--nb-cyan)]" : "bg-white"}`}
+            className={`nb-chip nb-hover-pop ${tab === "login" ? "bg-[var(--nb-cyan)]" : "bg-card"}`}
             onClick={() => setTab("login")}
           >
             <span className="nb-dot" /> Login
           </button>
           <button
             type="button"
-            className={`nb-chip nb-hover-pop ${tab === "info" ? "bg-[var(--nb-cyan)]" : "bg-white"}`}
+            className={`nb-chip nb-hover-pop ${tab === "info" ? "bg-[var(--nb-cyan)]" : "bg-card"}`}
             onClick={() => setTab("info")}
           >
             <span className="nb-dot" /> Info
@@ -96,7 +96,7 @@ function LoginForm() {
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="nb-btn nb-hover-pop bg-[var(--nb-purple)] text-white disabled:opacity-60"
+                className="nb-btn nb-hover-pop bg-[var(--nb-purple)] text-foreground disabled:opacity-60"
                 disabled={loading}
               >
                 {loading ? "Signing in..." : "Sign in"}
@@ -124,7 +124,7 @@ export default function LoginPage() {
     <Suspense fallback={
       <div className="nb-container nb-container-wide max-w-xl mx-auto w-full">
         <div className="nb-section bg-[var(--nb-yellow)]/40 p-4 md:p-6">
-          <div className="animate-spin w-8 h-8 border-4 border-black border-t-transparent rounded-full mx-auto" />
+          <div className="animate-spin w-8 h-8 border-4 border-foreground border-t-transparent rounded-full mx-auto" />
         </div>
       </div>
     }>

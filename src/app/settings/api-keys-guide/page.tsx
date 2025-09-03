@@ -20,7 +20,7 @@ export default function ApiKeysGuidePage() {
   if (status === "loading") {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-black border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-foreground border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -28,18 +28,18 @@ export default function ApiKeysGuidePage() {
   if (!session) return null;
 
   return (
-    <div className="nb-container nb-container-wide grid gap-6">
+    <div className="nb-container nb-container-wide grid grid-cols-1 md:grid-cols-2 gap-6">
       {/* Header / Hero */}
-      <div className="nb-section p-4 bg-[var(--nb-yellow)]">
+      <div className="nb-section p-4 bg-[var(--nb-yellow)] md:col-span-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="nb-chip bg-[var(--nb-cyan)]">
-              <span className="nb-dot" style={{ background: "#000" }} />
+              <span className="nb-dot" style={{ background: "var(--foreground)" }} />
               <span className="font-bold">Panduan API Keys</span>
             </div>
             <span className="nb-text text-xl">Cara mendapatkan & mengisi API key</span>
           </div>
-          <Link href="/settings" className="nb-chip nb-hover-pop bg-[var(--nb-purple)] text-white">
+          <Link href="/settings" className="nb-chip nb-hover-pop bg-[var(--nb-purple)] text-foreground">
             ← Kembali ke Settings
           </Link>
         </div>
@@ -184,8 +184,8 @@ export default function ApiKeysGuidePage() {
       </Card>
 
       {/* Footer navigation */}
-      <div className="flex justify-end">
-        <Link href="/settings" className="nb-btn nb-hover-pop bg-[var(--nb-purple)] text-white">
+      <div className="flex justify-end md:col-span-2">
+        <Link href="/settings" className="nb-btn nb-hover-pop bg-[var(--nb-purple)] text-foreground">
           Selesai • Kembali ke Settings
         </Link>
       </div>

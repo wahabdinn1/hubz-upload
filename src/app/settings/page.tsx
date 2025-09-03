@@ -50,7 +50,7 @@ export default function SettingsPage() {
   if (status === "loading") {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-black border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-foreground border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -90,7 +90,7 @@ export default function SettingsPage() {
             <CardTitle className="nb-text text-2xl">⚙️ Settings</CardTitle>
             <div className="ml-auto flex items-center gap-2">
               <span className="nb-text text-xs font-extrabold tracking-widest uppercase opacity-80">API Keys</span>
-              <Link href="/settings/api-keys-guide" className="nb-chip nb-hover-pop bg-[var(--nb-purple)] text-white">
+              <Link href="/settings/api-keys-guide" className="nb-chip nb-hover-pop bg-[var(--nb-purple)] text-foreground">
                 Panduan API Keys
               </Link>
             </div>
@@ -98,7 +98,7 @@ export default function SettingsPage() {
           <div className="text-sm opacity-80">Manage provider API keys</div>
         </CardHeader>
         <CardContent className="grid gap-5 px-3 md:px-5 md:grid-cols-2">
-          <div className="w-full grid gap-2 nb-border nb-rounded nb-hover-pop p-2.5 md:p-3 bg-white dark:bg-white/10">
+          <div className="w-full grid gap-2 nb-border nb-rounded nb-hover-pop p-2.5 md:p-3 bg-card">
             <Label className="nb-text" htmlFor="dood">Doodstream API Key</Label>
             <Input
               id="dood"
@@ -162,7 +162,7 @@ export default function SettingsPage() {
           <div className="flex justify-end md:col-span-2">
             <button
               onClick={onSave}
-              className="nb-btn nb-hover-pop bg-[var(--nb-red)] text-white"
+              className="nb-btn nb-hover-pop bg-[var(--nb-red)] text-foreground"
             >
               Save Settings
             </button>

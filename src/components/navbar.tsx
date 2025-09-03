@@ -38,13 +38,13 @@ export function Navbar() {
     <header className="sticky top-0 z-50">
       <div className="nb-container">
         <div
-          className="nb-section mt-4 bg-[var(--nb-pink)] text-black overflow-hidden"
+          className="nb-section mt-4 bg-[var(--nb-pink)] text-foreground overflow-hidden"
           style={{ borderWidth: 4 }}
         >
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 px-5 py-4">
             <div className="flex items-center gap-3">
               <Link href="/" className="nb-text text-xl">Hubz Upload</Link>
-              <span className="nb-badge bg-white/70">Multi-host Uploader</span>
+              <span className="nb-badge bg-secondary/70 text-foreground">Multi-host Uploader</span>
             </div>
             <nav className="flex items-center gap-2">
               {navItems.map((item) => {
@@ -58,7 +58,7 @@ export function Navbar() {
                     key={item.href}
                     href={item.href}
                     className={`nb-chip nb-hover-pop text-sm ${
-                      active ? "bg-white" : "bg-[var(--nb-yellow)]"
+                      active ? "bg-card" : "bg-[var(--nb-yellow)]"
                     }`}
                   >
                     <span className="nb-dot" />
@@ -69,7 +69,7 @@ export function Navbar() {
               {status === "authenticated" && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <button className="nb-chip nb-hover-pop text-sm bg-[var(--nb-red)] text-black">
+                    <button className="nb-chip nb-hover-pop text-sm bg-[var(--nb-red)] text-foreground">
                       <span className="nb-dot" />
                       Sign out
                     </button>
