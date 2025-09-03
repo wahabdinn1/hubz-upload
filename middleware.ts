@@ -1,38 +1,63 @@
-import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-// Use NextAuth's withAuth for robust auth enforcement
-export default withAuth(
-  function middleware(req: NextRequest) {
-    const isLogin = req.nextUrl.pathname === "/login";
-    const token = (req as any).nextauth?.token;
-    // If already logged in and visiting /login, redirect to callback or home
-    if (isLogin && token) {
-      const cb = req.nextUrl.searchParams.get("callbackUrl") || "/";
-      return NextResponse.redirect(new URL(cb, req.url));
-    }
-    return NextResponse.next();
-  },
-  {
-    pages: { signIn: "/login" },
-    callbacks: {
-      authorized: ({ token, req }) => {
-        const isLogin = req.nextUrl.pathname === "/login";
-        if (isLogin) return true; // allow unauthenticated access to /login
-        return !!token; // require auth for all other matched routes
-      },
-    },
+// Cookie-based optimistic auth check per Next.js guide
+export function middleware(req: NextRequest) {
+  const { nextUrl, cookies } = req;
+  const pathname = nextUrl.pathname;
+  const isLogin = pathname === "/login";
+  if (process.env.NODE_ENV !== "production") {
+    console.log(`[mw] path=${pathname} cookies.session=${cookies.has("next-auth.session-token") || cookies.has("__Secure-next-auth.session-token")}`);
   }
-);
 
-// Protect everything except explicitly public paths
-// - Exclude Next internals and static assets
-// - Exclude auth endpoints and login page
+  // Quick probe to verify middleware execution and header visibility
+  if (pathname === "/mw-ping") {
+    return new Response("mw-ok", {
+      status: 200,
+      headers: {
+        "x-mw": "hit",
+        "content-type": "text/plain; charset=utf-8",
+      },
+    });
+  }
+
+  const isPublic =
+    isLogin ||
+    pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/_next/") ||
+    pathname.startsWith("/public/") ||
+    pathname === "/favicon.ico" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml";
+
+  const hasSession =
+    cookies.has("next-auth.session-token") ||
+    cookies.has("__Secure-next-auth.session-token");
+
+  if (!hasSession && !isPublic) {
+    const url = new URL("/login", req.url);
+    url.searchParams.set("callbackUrl", pathname + nextUrl.search);
+    const res = NextResponse.redirect(url);
+    res.headers.set("x-mw", "login-redirect");
+    res.headers.set("x-mw-path", pathname);
+    res.headers.set("x-mw-public", String(isPublic));
+    return res;
+  }
+  if (hasSession && isLogin) {
+    const cb = nextUrl.searchParams.get("callbackUrl") || "/";
+    const res = NextResponse.redirect(new URL(cb, req.url));
+    res.headers.set("x-mw", "login-bounce");
+    res.headers.set("x-mw-path", pathname);
+    res.headers.set("x-mw-public", String(isPublic));
+    return res;
+  }
+  const res = NextResponse.next();
+  res.headers.set("x-mw", "pass");
+  res.headers.set("x-mw-path", pathname);
+  res.headers.set("x-mw-public", String(isPublic));
+  return res;
+}
+
 export const config = {
-  matcher: [
-    "/", // explicitly protect root path
-    "/login", // include login so we can bounce authenticated users
-    "/((?!api/auth|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)",
-  ],
+  matcher: ["/(.*)"],
 };

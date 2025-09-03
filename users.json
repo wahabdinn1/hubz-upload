@@ -1,0 +1,11 @@
+{
+  "users": [
+    {
+      "id": "888c90f13d96f4afc807feaf1124a938",
+      "username": "hubz",
+      "password": "admin",
+      "createdAt": "2025-09-02",
+      "isAdmin": true
+    }
+  ]
+}

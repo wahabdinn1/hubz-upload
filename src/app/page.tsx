@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -10,7 +12,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { toast } from "sonner";
-import { UploadCloud, Film, Sparkles } from "lucide-react";
+import { UploadCloud, Film, Sparkles, Loader2 } from "lucide-react";
 
 type Provider = "doodstream" | "streamtape" | "bigwarp" | "pixeldrain" | "krakenfiles";
 
@@ -19,6 +21,7 @@ type UploadStatus = {
   progress: number; // 0-100
   link?: string;
   error?: string;
+  verified?: boolean;
 };
 
 const providerColors: Record<Provider, string> = {
@@ -32,6 +35,8 @@ const providerColors: Record<Provider, string> = {
 const LS_KEY = "videoUploaderSettings" as const;
 
 export default function Home() {
+  const { data: session, status } = useSession();
+  const router = useRouter();
   const [file, setFile] = React.useState<File | null>(null);
   const [mode, setMode] = React.useState<"sequential" | "parallel" | "auto">("auto");
   const [concurrency, setConcurrency] = React.useState<number>(2);
@@ -51,6 +56,13 @@ export default function Home() {
   >(null);
   const [dragOver, setDragOver] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  // Redirect to login if not authenticated
+  React.useEffect(() => {
+    if (status === "unauthenticated") {
+      router.push("/login");
+    }
+  }, [status, router]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -95,6 +107,23 @@ export default function Home() {
     });
   }, [availableProviders]);
 
+  // Show loading while checking authentication
+  if (status === "loading") {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="flex items-center gap-2">
+          <Loader2 className="h-6 w-6 animate-spin" />
+          <span className="text-lg">Loading...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Show nothing if not authenticated (will redirect)
+  if (!session) {
+    return null;
+  }
+
   function handleFiles(fs: FileList | null) {
     const f = fs?.[0];
     if (f) {
@@ -109,6 +138,109 @@ export default function Home() {
       (Object.keys(n) as Provider[]).forEach((k) => (n[k] = { status: "idle", progress: 0 }));
       return n;
     });
+  }
+
+  // Direct upload to providers (bypasses server to avoid 2.9MB truncation)
+  // Note: Only Doodstream is direct; others (Streamtape, BigWarp, Pixeldrain, Krakenfiles) use server route
+  async function uploadDirectToProvider(file: File, provider: 'doodstream'): Promise<{ success: boolean; link?: string; error?: string }> {
+    try {
+      // Get upload URL from server
+      const urlRes = await fetch(`/api/upload?provider=${provider}`);
+      if (!urlRes.ok) {
+        const data = await urlRes.json();
+        return { success: false, error: data?.error || 'Failed to get upload URL' };
+      }
+      const { uploadUrl, fieldName, apiKey } = await urlRes.json();
+
+      // Local helper: fallback to server route if direct upload fails (e.g., CORS)
+      async function fallbackViaServer(): Promise<{ success: boolean; link?: string; error?: string }> {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('mode', 'sequential');
+        fd.append('providers', provider);
+        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+        const r = data?.results?.[0];
+        if (res.ok && r) {
+          return { success: !!r.success, link: r.link, error: r.error };
+        }
+        return { success: false, error: data?.error || res.statusText || 'Server upload failed' };
+      }
+
+      // Upload directly to provider
+      const form = new FormData();
+      form.append(fieldName, file, file.name);
+      
+      // Add API key for Doodstream
+      if (provider === 'doodstream' && apiKey) {
+        form.append('api_key', apiKey);
+      }
+      
+      const uploadRes = await fetch(uploadUrl, {
+        method: 'POST',
+        body: form
+      });
+      
+      const uploadText = await uploadRes.text();
+      if (!uploadRes.ok) {
+        // Direct upload failed (likely CORS/network). Fallback to server route.
+        return await fallbackViaServer();
+      }
+      
+      if (provider === 'doodstream') {
+        // Parse Doodstream JSON response
+        let response;
+        try {
+          response = JSON.parse(uploadText);
+        } catch {
+          // If JSON parsing fails, look for JSON in the text response
+          const jsonMatch = uploadText.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            try {
+              response = JSON.parse(jsonMatch[0]);
+            } catch {
+              // Parsing failed; fallback to server
+              return await fallbackViaServer();
+            }
+          } else {
+            // No JSON in response; fallback to server
+            return await fallbackViaServer();
+          }
+        }
+        
+        if (response.status === 200 && response.result && response.result.length > 0) {
+          const first = response.result[0];
+          const link = first.protected_embed || first.embed_url || 
+            (first.filecode ? `https://dood.la/e/${first.filecode}` : undefined);
+          if (link) {
+            return { success: true, link };
+          }
+        }
+        
+        // Response indicates failure; fallback to server
+        return await fallbackViaServer();
+        
+      }
+      
+      return { success: false, error: 'Unsupported provider' };
+    } catch (e: unknown) {
+      // Network/CORS error. Fallback to server route
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('mode', 'sequential');
+        fd.append('providers', provider);
+        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+        const r = data?.results?.[0];
+        if (res.ok && r) {
+          return { success: !!r.success, link: r.link, error: r.error };
+        }
+        return { success: false, error: data?.error || res.statusText || String(e) };
+      } catch (e2: unknown) {
+        return { success: false, error: String(e2 || e) };
+      }
+    }
   }
 
   async function onUpload() {
@@ -128,55 +260,137 @@ export default function Home() {
     setSummary(null);
     resetStatuses();
 
-    // start optimistic progress animation for each provider
-    const timers: Partial<Record<Provider, any>> = {};
+    // Enhanced progress animations with visual feedback
+    const timers: Partial<Record<Provider, NodeJS.Timeout>> = {};
     selectedProviders.forEach((p) => {
-      setStatuses((s) => ({ ...s, [p]: { status: "uploading", progress: 5 } }));
+      setStatuses((s) => ({ ...s, [p]: { status: "uploading", progress: 8 } }));
       timers[p] = setInterval(() => {
         setStatuses((s) => {
           const cur = s[p];
           if (!cur || cur.status !== "uploading") return s;
-          const next = Math.min(90, cur.progress + 2 + Math.random() * 4);
+          // More dynamic progress with varying speeds
+          const speedVariation = Math.random() * 3 + 1; // 1-4x speed
+          const increment = Math.random() * 2 + speedVariation;
+          const next = Math.min(88, cur.progress + increment);
           return { ...s, [p]: { ...cur, progress: next } };
         });
-      }, 350);
+      }, 250); // Faster updates for smoother animation
     });
 
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("mode", mode);
-      fd.append("concurrency", String(concurrency));
-      fd.append("providers", selectedProviders.join(","));
-      // keys are loaded server-side now; do not send from client
+      const results: { provider: Provider; success: boolean; link?: string; error?: string }[] = [];
+      
+      // Handle uploads based on mode
+      const directProviders = ['doodstream'];
+      const directSelected = selectedProviders.filter(p => directProviders.includes(p));
+      const serverSelected = selectedProviders.filter(p => !directProviders.includes(p));
 
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error("❌ Upload failed", { description: data?.error || res.statusText });
-        setSummary({ kind: "error", title: "Upload failed", description: data?.error || res.statusText });
-        return;
+      if (mode === 'sequential' || (mode === 'auto' && selectedProviders.length <= 2)) {
+        // Sequential: Upload one by one for better reliability
+        for (const provider of directSelected) {
+          setStatuses((s) => ({ ...s, [provider]: { status: "uploading", progress: 15 } }));
+          
+          const result = await uploadDirectToProvider(file, provider as 'doodstream');
+          results.push({ provider: provider as Provider, ...result });
+          
+          clearInterval(timers[provider]);
+          if (result.success) {
+            setStatuses((s) => ({ ...s, [provider]: { status: "success", progress: 100, link: result.link } }));
+          } else {
+            setStatuses((s) => ({ ...s, [provider]: { status: "error", progress: 100, error: result.error } }));
+          }
+          
+          // Brief pause between sequential uploads for better UX
+          if (directSelected.indexOf(provider) < directSelected.length - 1) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+          }
+        }
+        
+        // Handle server providers sequentially too
+        for (const provider of serverSelected) {
+          setStatuses((s) => ({ ...s, [provider]: { status: "uploading", progress: 15 } }));
+          
+          const fd = new FormData();
+          fd.append("file", file);
+          fd.append("mode", "sequential");
+          fd.append("concurrency", "1");
+          fd.append("providers", provider);
+          
+          const res = await fetch("/api/upload", { method: "POST", body: fd });
+          const data = await res.json();
+          
+          clearInterval(timers[provider]);
+          if (res.ok && data.results?.[0]?.success) {
+            const result = data.results[0];
+            results.push(result);
+            setStatuses((s) => ({ ...s, [provider]: { status: "success", progress: 100, link: result.link } }));
+          } else {
+            const error = data.results?.[0]?.error || data.error || "Upload failed";
+            results.push({ provider, success: false, error });
+            setStatuses((s) => ({ ...s, [provider]: { status: "error", progress: 100, error } }));
+          }
+          
+          // Brief pause between sequential uploads
+          if (serverSelected.indexOf(provider) < serverSelected.length - 1) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+          }
+        }
+      } else {
+        // Parallel: Upload all at once
+        const directPromises = directSelected.map(async (provider) => {
+          const result = await uploadDirectToProvider(file, provider as 'doodstream');
+          
+          clearInterval(timers[provider]);
+          if (result.success) {
+            setStatuses((s) => ({ ...s, [provider]: { status: "success", progress: 100, link: result.link } }));
+          } else {
+            setStatuses((s) => ({ ...s, [provider]: { status: "error", progress: 100, error: result.error } }));
+          }
+          
+          return { provider: provider as Provider, ...result };
+        });
+        
+        const directResults = await Promise.all(directPromises);
+        results.push(...directResults);
+        
+        // Handle server providers in parallel too  
+        if (serverSelected.length > 0) {
+          const fd = new FormData();
+          fd.append("file", file);
+          fd.append("mode", mode);
+          fd.append("concurrency", String(concurrency));
+          fd.append("providers", serverSelected.join(","));
+
+          const res = await fetch("/api/upload", { method: "POST", body: fd });
+          const data = await res.json();
+          if (!res.ok) {
+            toast.error("❌ Upload failed", { description: data?.error || res.statusText });
+            setSummary({ kind: "error", title: "Upload failed", description: data?.error || res.statusText });
+            return;
+          }
+
+          const serverResults: { provider: Provider; success: boolean; link?: string; error?: string }[] = data.results || [];
+          results.push(...serverResults);
+          
+          serverResults.forEach((r) => {
+            clearInterval(timers[r.provider]);
+            if (r.success) {
+              setStatuses((s) => ({
+                ...s,
+                [r.provider]: { status: "success", progress: 100, link: r.link },
+              }));
+            } else {
+              setStatuses((s) => ({
+                ...s,
+                [r.provider]: { status: "error", progress: 100, error: r.error || "Failed" },
+              }));
+            }
+          });
+        }
       }
 
-      const results: { provider: Provider; success: boolean; link?: string; error?: string }[] = data.results || [];
-      let successCount = 0;
-
-      results.forEach((r) => {
-        clearInterval(timers[r.provider]);
-        if (r.success) {
-          successCount++;
-          setStatuses((s) => ({
-            ...s,
-            [r.provider]: { status: "success", progress: 100, link: r.link },
-          }));
-        } else {
-          setStatuses((s) => ({
-            ...s,
-            [r.provider]: { status: "error", progress: 100, error: r.error || "Failed" },
-          }));
-        }
-      });
-
+      const successCount = results.filter(r => r.success).length;
+      
       if (successCount === results.length) {
         toast.success("🎉 All uploads succeeded");
         setSummary({ kind: "success", title: "All uploads succeeded", description: `${successCount} of ${results.length} completed.` });
@@ -187,11 +401,12 @@ export default function Home() {
         toast.error("❌ All uploads failed");
         setSummary({ kind: "error", title: "All uploads failed", description: "Please check API keys or try again." });
       }
-    } catch (e: any) {
-      toast.error("❌ Upload error", { description: String(e) });
-      setSummary({ kind: "error", title: "Upload error", description: String(e) });
+    } catch (e: unknown) {
+      const errorMsg = e instanceof Error ? e.message : String(e);
+      toast.error("❌ Upload error", { description: errorMsg });
+      setSummary({ kind: "error", title: "Upload error", description: errorMsg });
     } finally {
-      selectedProviders.forEach((p) => clearInterval(timers[p]));
+      selectedProviders.forEach((p) => timers[p] && clearInterval(timers[p]));
       setUploading(false);
     }
   }
@@ -202,6 +417,28 @@ export default function Home() {
 
   return (
     <div className="grid gap-6">
+      {/* Neobrutalism welcome section */}
+      <div className="nb-section p-4 bg-[var(--nb-cyan)]">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="nb-chip bg-[var(--nb-pink)]">
+              <span className="nb-dot" style={{ background: "#000" }} />
+              {session?.user?.name?.charAt(0)?.toUpperCase() || 'U'}
+            </div>
+            <div>
+              <span className="nb-text">Welcome, {session?.user?.name || 'User'}!</span>
+              <p className="text-sm font-medium">Ready to upload videos 🎥</p>
+            </div>
+          </div>
+          <button
+            onClick={() => router.push("/api/auth/signout")}
+            className="nb-chip nb-hover-pop bg-[var(--nb-red)]"
+          >
+            <span className="nb-dot" style={{ background: "#000" }} />
+            Sign Out
+          </button>
+        </div>
+      </div>
       {/* Alerts for missing API keys */}
       {availableProviders.length === 0 && (
         <Alert className="nb-card bg-[var(--nb-yellow)]">
@@ -225,9 +462,13 @@ export default function Home() {
               className="hidden"
               onChange={(e) => handleFiles(e.target.files)}
             />
-            {/* Dropzone */}
+            {/* Enhanced Dropzone with better neobrutalism */}
             <div
-              className={`nb-dropzone nb-hover-pop p-8 bg-[var(--nb-yellow)]/50 cursor-pointer ${dragOver ? "ring-4 ring-black" : ""}`}
+              className={`nb-dropzone nb-hover-pop p-8 cursor-pointer transition-all duration-300 ${
+                dragOver 
+                  ? "bg-[var(--nb-lime)] ring-4 ring-black transform scale-[1.02]" 
+                  : "bg-[var(--nb-yellow)]/70 hover:bg-[var(--nb-yellow)]"
+              }`}
               onClick={() => fileInputRef.current?.click()}
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
@@ -237,19 +478,29 @@ export default function Home() {
                 handleFiles(e.dataTransfer.files);
               }}
             >
-              <div className="flex items-center gap-4">
-                <div className="nb-chip bg-[var(--nb-cyan)]">
-                  <Film className="w-5 h-5" />
-                  Video
+              <div className="flex flex-col items-center gap-4">
+                <div className="flex items-center gap-3 flex-wrap justify-center">
+                  <div className="nb-chip bg-[var(--nb-cyan)] nb-hover-pop">
+                    <Film className="w-5 h-5" />
+                    <span className="font-bold">Video</span>
+                  </div>
+                  <div className="nb-chip bg-[var(--nb-pink)] nb-hover-pop">
+                    <UploadCloud className="w-5 h-5" />
+                    <span className="font-bold">Drop or Click</span>
+                  </div>
                 </div>
-                <div className="nb-chip bg-[var(--nb-pink)]">
-                  <UploadCloud className="w-5 h-5" />
-                  Drop or Click to choose
-                </div>
-                <div className="nb-chip bg-[var(--nb-lime)]">
-                  <Sparkles className="w-5 h-5" />
-                  {file ? file.name : "No file selected"}
-                </div>
+                {file && (
+                  <div className="nb-chip bg-[var(--nb-lime)] nb-hover-pop max-w-full">
+                    <Sparkles className="w-5 h-5 text-black" />
+                    <span className="font-bold truncate">{file.name}</span>
+                  </div>
+                )}
+                {!file && (
+                  <div className="text-center">
+                    <p className="nb-text text-lg font-bold">Ready for upload! 🚀</p>
+                    <p className="text-sm text-black/70">Support all video formats</p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -269,7 +520,11 @@ export default function Home() {
                             cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]
                           )
                         }
-                        className={`nb-chip nb-hover-pop ${active ? "ring-2 ring-black" : "opacity-70"}`}
+                        className={`nb-chip nb-hover-pop transition-all duration-200 ${
+                          active 
+                            ? "ring-4 ring-black transform scale-105" 
+                            : "opacity-60 hover:opacity-90"
+                        }`}
                         style={{ background: providerColors[p] }}
                         aria-pressed={active}
                       >
@@ -282,20 +537,35 @@ export default function Home() {
               </div>
             )}
           </div>
-          <div className="grid gap-2">
-            <Label className="nb-text">Upload mode</Label>
-            <RadioGroup value={mode} onValueChange={(v) => setMode(v as any)} className="flex gap-4">
-              <label className="flex items-center gap-2 nb-border nb-rounded px-3 py-2 bg-[var(--nb-cyan)]">
+          <div className="grid gap-3">
+            <Label className="nb-text text-lg font-bold">⚡ Upload Strategy</Label>
+            <RadioGroup value={mode} onValueChange={(v) => setMode(v as "sequential" | "parallel" | "auto")} className="flex gap-3 flex-wrap">
+              <label className={`flex items-center gap-3 nb-border nb-rounded px-4 py-3 cursor-pointer transition-all duration-200 nb-hover-pop ${
+                mode === 'sequential' ? 'bg-[var(--nb-cyan)] ring-4 ring-black transform scale-105' : 'bg-[var(--nb-cyan)]/50 hover:bg-[var(--nb-cyan)]'
+              }`}>
                 <RadioGroupItem value="sequential" id="m1" />
-                <span className="nb-text">Sequential</span>
+                <div className="flex flex-col">
+                  <span className="nb-text font-bold">Sequential</span>
+                  <span className="text-xs text-black/70">One by one</span>
+                </div>
               </label>
-              <label className="flex items-center gap-2 nb-border nb-rounded px-3 py-2 bg-[var(--nb-pink)]">
+              <label className={`flex items-center gap-3 nb-border nb-rounded px-4 py-3 cursor-pointer transition-all duration-200 nb-hover-pop ${
+                mode === 'parallel' ? 'bg-[var(--nb-pink)] ring-4 ring-black transform scale-105' : 'bg-[var(--nb-pink)]/50 hover:bg-[var(--nb-pink)]'
+              }`}>
                 <RadioGroupItem value="parallel" id="m2" />
-                <span className="nb-text">Parallel</span>
+                <div className="flex flex-col">
+                  <span className="nb-text font-bold">Parallel</span>
+                  <span className="text-xs text-black/70">All together</span>
+                </div>
               </label>
-              <label className="flex items-center gap-2 nb-border nb-rounded px-3 py-2 bg-[var(--nb-lime)]">
+              <label className={`flex items-center gap-3 nb-border nb-rounded px-4 py-3 cursor-pointer transition-all duration-200 nb-hover-pop ${
+                mode === 'auto' ? 'bg-[var(--nb-lime)] ring-4 ring-black transform scale-105' : 'bg-[var(--nb-lime)]/50 hover:bg-[var(--nb-lime)]'
+              }`}>
                 <RadioGroupItem value="auto" id="m3" />
-                <span className="nb-text">Auto</span>
+                <div className="flex flex-col">
+                  <span className="nb-text font-bold">Auto</span>
+                  <span className="text-xs text-black/70">Smart choice</span>
+                </div>
               </label>
             </RadioGroup>
             {mode === "auto" && (
@@ -314,23 +584,36 @@ export default function Home() {
             )}
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex justify-center">
             <button
               disabled={uploading || selectedProviders.length === 0}
-              className="nb-btn nb-hover-pop bg-[var(--nb-purple)] text-white disabled:opacity-60"
+              className={`nb-btn nb-hover-pop text-white font-bold text-lg px-8 py-4 transition-all duration-300 ${
+                uploading || selectedProviders.length === 0 
+                  ? "bg-gray-400 cursor-not-allowed opacity-60" 
+                  : "bg-[var(--nb-purple)] hover:bg-[var(--nb-purple)]/80 transform hover:scale-105 hover:shadow-2xl"
+              }`}
               onClick={onUpload}
             >
-              {uploading ? "Uploading..." : "Start Upload"}
+              {uploading ? (
+                <div className="flex items-center gap-3">
+                  <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
+                  <span>Uploading Magic... ✨</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span>🚀 Launch Upload</span>
+                </div>
+              )}
             </button>
           </div>
         </CardContent>
       </Card>
 
-      {/* Per-host progress */}
+      {/* Enhanced Per-host progress with better neobrutalism */}
       {selectedProviders.length > 0 && (
         <Card className="nb-card">
           <CardHeader>
-            <CardTitle className="nb-text text-xl">Progress</CardTitle>
+            <CardTitle className="nb-text text-xl">📊 Live Progress Tracker</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4">
             {selectedProviders.map((p) => {
@@ -346,12 +629,31 @@ export default function Home() {
                       {st.status === "idle" && "Idle"}
                     </span>
                   </div>
-                  <Progress
-                    value={st.progress}
-                    className="h-4 nb-border nb-rounded"
-                    style={{ backgroundColor: "#fff", borderColor: "#000" }}
-                  />
-                  <div className="h-2 -mt-4" style={{ background: providerColors[p], width: `${Math.max(8, st.progress)}%`, borderRadius: 9999 }} />
+                  <div className="relative">
+                    <Progress
+                      value={st.progress}
+                      className="h-4 nb-border nb-rounded"
+                      style={{ backgroundColor: "#fff", borderColor: "#000" }}
+                    />
+                    {/* Animated progress overlay with pulsing effect */}
+                    <div 
+                      className={`h-2 -mt-4 transition-all duration-300 ${st.status === "uploading" ? "animate-pulse" : ""}`}
+                      style={{ 
+                        background: st.status === "uploading" 
+                          ? `linear-gradient(90deg, ${providerColors[p]} 0%, ${providerColors[p]}80 50%, ${providerColors[p]} 100%)`
+                          : providerColors[p], 
+                        width: `${Math.max(8, st.progress)}%`, 
+                        borderRadius: 9999,
+                        boxShadow: st.status === "uploading" ? `0 0 8px ${providerColors[p]}40` : "none"
+                      }} 
+                    />
+                    {/* Progress percentage text */}
+                    {st.status === "uploading" && (
+                      <div className="absolute right-2 top-0 text-xs font-bold text-black">
+                        {Math.round(st.progress)}%
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })}

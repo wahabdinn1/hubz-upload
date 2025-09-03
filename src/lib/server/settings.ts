@@ -33,13 +33,23 @@ async function exists(p: string) {
   }
 }
 
+function normalizeKeys(input: Keys | undefined | null): Keys {
+  const out: Keys = {};
+  if (!input) return out;
+  for (const k of Object.keys(input) as (keyof Keys)[]) {
+    const v = input[k];
+    if (typeof v === "string") out[k] = v.trim();
+  }
+  return out;
+}
+
 export async function readKeys(): Promise<Keys> {
   // 1) Try project-root file
   if (await exists(CONFIG_FILE)) {
     try {
       const buf = await fs.readFile(CONFIG_FILE, "utf8");
       const data = JSON.parse(buf) as Keys;
-      return data || {};
+      return normalizeKeys(data);
     } catch {
       // fall through to legacy
     }
@@ -53,7 +63,7 @@ export async function readKeys(): Promise<Keys> {
       try {
         await writeKeys(data);
       } catch {}
-      return data || {};
+      return normalizeKeys(data);
     } catch {
       // ignore
     }
@@ -64,7 +74,8 @@ export async function readKeys(): Promise<Keys> {
 
 export async function writeKeys(keys: Keys) {
   await ensureConfigDir();
-  await fs.writeFile(CONFIG_FILE, JSON.stringify(keys, null, 2), "utf8");
+  const sanitized = normalizeKeys(keys);
+  await fs.writeFile(CONFIG_FILE, JSON.stringify(sanitized, null, 2), "utf8");
   try {
     await fs.chmod(CONFIG_FILE, 0o600);
   } catch {

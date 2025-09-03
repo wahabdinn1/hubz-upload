@@ -1,6 +1,9 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -18,56 +21,46 @@ type Settings = {
 };
 
 export default function SettingsPage() {
+  const { data: session, status } = useSession();
+  const router = useRouter();
   const [values, setValues] = React.useState<Settings>({});
 
+  // Redirect to login if not authenticated
   React.useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/settings", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          if (!cancelled && data && typeof data === "object") {
-            // If server has no keys but localStorage does, migrate once
-            try {
-              const raw = localStorage.getItem(LS_KEY);
-              const ls = raw ? (JSON.parse(raw) as any) : null;
-              const serverEmpty = !data || Object.keys(data).length === 0;
-              const lsHas = ls && Object.keys(ls).length > 0;
-              if (serverEmpty && lsHas) {
-                await fetch("/api/settings", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(ls),
-                });
-                setValues(ls);
-                toast.success("Migrated settings from localStorage to server");
-              } else {
-                setValues(data);
-              }
-            } catch {
-              setValues(data);
-            }
-          }
-        }
-      } catch {
-        // fallback: localStorage if API unavailable
-        try {
-          const raw = localStorage.getItem(LS_KEY);
-          if (raw && !cancelled) setValues(JSON.parse(raw));
-        } catch {}
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (status === "unauthenticated") {
+      router.push("/login");
+    }
+  }, [status, router]);
 
-  function onChange<K extends keyof Settings>(key: K, val: Settings[K]) {
-    setValues((s) => ({ ...s, [key]: val }));
+  // Show loading while checking authentication
+  React.useEffect(() => {
+    if (status === "loading") return;
+    
+    if (!session) {
+      router.push("/login");
+      return;
+    }
+
+    fetch("/api/settings")
+      .then((res) => res.json())
+      .then(setValues)
+      .catch(console.error);
+  }, [status, session, router]);
+
+  if (status === "loading") {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin w-8 h-8 border-4 border-black border-t-transparent rounded-full" />
+      </div>
+    );
   }
 
-  async function onSave() {
+  if (!session) {
+    return null;
+  }
+
+  async function onSave(e: React.FormEvent) {
+    e.preventDefault();
     try {
       const res = await fetch("/api/settings", {
         method: "POST",
@@ -78,12 +71,15 @@ export default function SettingsPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data?.error || res.statusText);
       }
-      // optional: keep localStorage in sync for UI-only fallback
-      try { localStorage.setItem(LS_KEY, JSON.stringify(values)); } catch {}
-      toast.success("✅ Settings saved successfully", { duration: 3500 });
-    } catch (e: any) {
-      toast.error("❌ Failed to save settings", { description: String(e) });
+      toast.success("Settings saved!");
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : "Save failed";
+      toast.error(errorMsg);
     }
+  }
+
+  function onChange<K extends keyof Settings>(key: K, val: Settings[K]) {
+    setValues((s) => ({ ...s, [key]: val }));
   }
 
   return (
@@ -92,7 +88,12 @@ export default function SettingsPage() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <CardTitle className="nb-text text-2xl">⚙️ Settings</CardTitle>
-            <span className="ml-auto nb-text text-xs font-extrabold tracking-widest uppercase opacity-80">API Keys</span>
+            <div className="ml-auto flex items-center gap-2">
+              <span className="nb-text text-xs font-extrabold tracking-widest uppercase opacity-80">API Keys</span>
+              <Link href="/settings/api-keys-guide" className="nb-chip nb-hover-pop bg-[var(--nb-purple)] text-white">
+                Panduan API Keys
+              </Link>
+            </div>
           </div>
           <div className="text-sm opacity-80">Manage provider API keys</div>
         </CardHeader>
